@@ -4,6 +4,3 @@ scikit-learn
 pymongo
 python-dotenv
 requests
-pytest
-ruff
-pip-audit
