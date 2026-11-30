@@ -1,5 +1,4 @@
 from pathlib import Path
-
 import pandas as pd
 
 ALIASES = {
@@ -31,6 +30,7 @@ CANONICAL = list(dict.fromkeys(ALIASES.values()))
 
 def read_cas_file(path):
     df = pd.read_csv(path, encoding="utf-8-sig", thousands=",", na_values="-")
+    date = Path(path).stem.split("-")
 
     df.columns = df.columns.str.strip().str.upper()
     df = df.rename(columns=ALIASES)
