@@ -1,8 +1,11 @@
-import pandas as pd
+from pathlib import Path
+
+from indicators import add_indicators, load_prices
 from knn import similar_days
 
-DF = pd.read_csv("output/NIFTY.csv", parse_dates=["date"])
-QUERY = 3000
+FIXTURES = Path(__file__).parent / "fixtures"
+DF = add_indicators(load_prices(FIXTURES / "NIFTY_1000.csv"))
+QUERY = 800
 NEIGHBOURS, _ = similar_days(DF, QUERY)
 
 
