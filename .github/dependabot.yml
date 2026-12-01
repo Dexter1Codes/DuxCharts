@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Python analysis layer
+  - package-ecosystem: pip
+    directory: /analysis
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # The workflows themselves (keeps pinned action versions current)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
