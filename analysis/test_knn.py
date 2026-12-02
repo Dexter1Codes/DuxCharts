@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from indicators import add_indicators, load_prices
 from knn import similar_days
 
@@ -20,3 +22,8 @@ def test_excludes_overlapping_window():
 def test_result_unchanged_when_future_removed():
     neighbours, _ = similar_days(DF.iloc[: QUERY + 1], QUERY)
     assert NEIGHBOURS.equals(neighbours)
+
+
+def test_rejects_query_with_missing_features():
+    with pytest.raises(ValueError, match="missing features"):
+        similar_days(DF, 10)
