@@ -2,6 +2,8 @@ import hashlib
 
 import pandas as pd
 
+from db import market
+
 
 def file_sha256(path):
     h = hashlib.sha256()
@@ -33,11 +35,21 @@ def validate_rows(df):
     return df, rejected
 
 
-if __name__ == "__main__":
-    path = "output/NIFTY.csv"
-    print(file_sha256(path))
-    df = pd.read_csv(path)
-    w, rejected = validate_rows(df)
+def load_file(path):
+    digest = file_sha256(path)
 
-    valid = len(w)
-    print(f"{valid} kept and {rejected} rejected")
+    df = pd.read_csv(path, parse_dates=["date"])
+    validated_df, rejected = validate_rows(df)
+
+    market["daily"].create_index([("symbol", 1), ("date", 1)], unique=True)
+
+    validated_df = validated_df.astype(object).where(validated_df.notna(), None)
+    records = validated_df.to_dict("records")
+
+    return records, rejected, digest
+
+
+if __name__ == "__main__":
+    records, rejected, sha = load_file("output/NIFTY.csv")
+    print(len(records), rejected, sha)
+    print(records[0])
