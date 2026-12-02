@@ -5,7 +5,7 @@ from pymongo import MongoClient
 
 load_dotenv()
 
-uri =  os.getenv("MONGODB_URI")
+uri = os.getenv("MONGODB_URI")
 db_name = os.getenv("MONGODB_DB")
 client = MongoClient(uri, serverSelectionTimeoutMS=5000)
 market = client[db_name]
