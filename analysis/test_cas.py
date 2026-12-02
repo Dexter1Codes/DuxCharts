@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+
 from normalize_cas import CANONICAL, normalize_all
 
 FIXTURES = Path(__file__).parent / "fixtures"

@@ -15,7 +15,8 @@ def similar_days(df, query_index, k=20):
     window = window.dropna()
 
     z = (window - window.mean()) / window.std()
-    assert query_index in z.index, f"query {query_index} has missing features"
+    if query_index not in z.index:
+        raise ValueError(f"query {query_index} has missing features")
 
     dist = (((z - z.loc[query_index]) ** 2).sum(axis=1)) ** 0.5
     dist = dist.drop(index=range(query_index - 5, query_index + 1), errors="ignore")

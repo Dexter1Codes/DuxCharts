@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+
 from indicators import add_indicators, load_prices
 
 SYMBOLS = ["NIFTY"]
