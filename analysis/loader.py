@@ -1,6 +1,7 @@
 import hashlib
 
 import pandas as pd
+
 from db import market
 
 
@@ -47,7 +48,8 @@ def load_file(path):
 
     return records, rejected, digest
 
+
 if __name__ == "__main__":
     records, rejected, sha = load_file("output/NIFTY.csv")
     print(len(records), rejected, sha)
-    print(records[0]) 
+    print(records[0])
