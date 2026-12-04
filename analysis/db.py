@@ -7,7 +7,7 @@ load_dotenv()
 
 uri = os.getenv("MONGODB_URI")
 db_name = os.getenv("MONGODB_DB")
-client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+client = MongoClient(uri, serverSelectionTimeoutMS=5000, tz_aware=True)
 market = client[db_name]
 
 if __name__ == "__main__":
