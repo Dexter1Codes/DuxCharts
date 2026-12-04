@@ -1,6 +1,8 @@
 import hashlib
+from datetime import datetime, timezone
 
 import pandas as pd
+from pymongo import UpdateOne
 
 from db import market
 
@@ -30,7 +32,7 @@ def validate_rows(df):
         & (df["low"] <= df["close"])
     )
     df = df[valid]
-    rejected = (~valid).sum()
+    rejected = int((~valid).sum())
 
     return df, rejected
 
@@ -46,10 +48,48 @@ def load_file(path):
     validated_df = validated_df.astype(object).where(validated_df.notna(), None)
     records = validated_df.to_dict("records")
 
-    return records, rejected, digest
+    ops = [
+        UpdateOne({"symbol": r["symbol"], "date": r["date"]}, {"$set": r}, upsert=True)
+        for r in records
+    ]
+
+    upserted = 0
+    modified = 0
+    matched = 0
+    for i in range(0, len(ops), 5000):
+        chunk = ops[i : i + 5000]
+        result = market["daily"].bulk_write(chunk, ordered=False)
+
+        upserted += result.upserted_count
+        modified += result.modified_count
+        matched += result.matched_count
+
+    market["ingestion_log"].insert_one(
+        {
+            "source": path,
+            "sha256": digest,
+            "rows_read": len(df),
+            "rows_rejected": rejected,
+            "upserted": upserted,
+            "matched": matched,
+            "modified": modified,
+            "loaded_at": datetime.now(timezone.utc),
+        }
+    )
+
+    return {
+        "records": len(records),
+        "rejected": rejected,
+        "digest": digest,
+        "upserted": upserted,
+        "modified": modified,
+        "matched": matched,
+    }
 
 
 if __name__ == "__main__":
-    records, rejected, sha = load_file("output/NIFTY.csv")
-    print(len(records), rejected, sha)
-    print(records[0])
+    symbols = ["NIFTY", "BANKNIFTY", "HDFCBANK", "ICICIBANK", "RELIANCE", "TCS"]
+
+    for s in symbols:
+        final = load_file(f"output/{s}.csv")
+        print(final)
