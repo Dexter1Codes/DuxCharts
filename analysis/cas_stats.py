@@ -2,11 +2,14 @@ import pandas as pd
 
 
 def add_deviation(df):
-    df["dev_pct"] = ((df["final_price"] - df["reference_price"]) / df["reference_price"]) * 100
+    df["dev_pct"] = (
+        (df["final_price"] - df["reference_price"]) / df["reference_price"]
+    ) * 100
     dev_pct = df["dev_pct"]
     df["abs_dev_pct"] = dev_pct.abs()
 
     return df
+
 
 def deviation_summary(df):
     dev_pct = df["dev_pct"]
@@ -24,13 +27,18 @@ def deviation_summary(df):
     direction_split = {
         "up: ": (dev_pct > 0).mean() * 100,
         "down: ": (dev_pct < 0).mean() * 100,
-        "flat: ": (dev_pct == 0).mean() * 100
+        "flat: ": (dev_pct == 0).mean() * 100,
     }
 
     return {
-        "mean: ": mean, "median: ": median, "maximum: ": maximum, "percentile90th: ":  p90, "percentile99th: ": p99, **t_hold_share, **direction_split
-        }
-
+        "mean: ": mean,
+        "median: ": median,
+        "maximum: ": maximum,
+        "percentile90th: ": p90,
+        "percentile99th: ": p99,
+        **t_hold_share,
+        **direction_split,
+    }
 
 
 if __name__ == "__main__":
@@ -42,4 +50,3 @@ if __name__ == "__main__":
 
     for key, value in summary.items():
         print(f"{key:14} {value:.4f}")
-    
