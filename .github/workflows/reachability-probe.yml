@@ -76,6 +76,18 @@ jobs:
           head -c 200 /tmp/nse_home.html 2>/dev/null || true
           echo
 
+      # 5: NSE.in
+      - name: NSE archive (.in) and newest file
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+          PAGE="https://www.nseindia.in/static/reports/closing-auction-session-historical-data"
+          curl -sL --max-time 30 -c c.txt -b c.txt -A "$UA" -H "Accept-Language: en-US,en;q=0.9" "$PAGE" -o page.html -w "page: HTTP %{http_code} %{size_download} bytes\n"
+          grep -oE "https?://nsearchives\.nseindia\.(com|in)//?web/mediaattachment/[^\"' ]*\.csv" page.html | sort -u > urls.txt
+          echo "links found: $(wc -l < urls.txt)"
+          U=$(grep "nseindia.in" urls.txt | head -1 | sed 's#in//web#in/web#')
+          curl -sL --max-time 30 -b c.txt -A "$UA" -H "Referer: $PAGE" "$U" -o f.csv -w "file: HTTP %{http_code} %{size_download} bytes\n"
+          head -1 f.csv
+          
       - name: Summary
         if: always()
         run: |
