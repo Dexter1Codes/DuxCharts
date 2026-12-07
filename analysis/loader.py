@@ -19,7 +19,7 @@ def file_sha256(path):
     return h.hexdigest()
 
 
-def validate_rows(df):
+def validate_daily_rows(df):
     valid = (
         (df["open"] > 0)
         & (df["close"] > 0)
@@ -37,19 +37,10 @@ def validate_rows(df):
     return df, rejected
 
 
-def load_file(path):
-    digest = file_sha256(path)
-
-    df = pd.read_csv(path, parse_dates=["date"])
-    validated_df, rejected = validate_rows(df)
-
-    market["daily"].create_index([("symbol", 1), ("date", 1)], unique=True)
-
-    validated_df = validated_df.astype(object).where(validated_df.notna(), None)
-    records = validated_df.to_dict("records")
-
+def upsert_records(collection_name, records, key_fields):
+    market[collection_name].create_index([(k, 1) for k in key_fields], unique=True)
     ops = [
-        UpdateOne({"symbol": r["symbol"], "date": r["date"]}, {"$set": r}, upsert=True)
+        UpdateOne({k: r[k] for k in key_fields}, {"$set": r}, upsert=True)
         for r in records
     ]
 
@@ -58,38 +49,51 @@ def load_file(path):
     matched = 0
     for i in range(0, len(ops), 5000):
         chunk = ops[i : i + 5000]
-        result = market["daily"].bulk_write(chunk, ordered=False)
+        result = market[collection_name].bulk_write(chunk, ordered=False)
 
         upserted += result.upserted_count
         modified += result.modified_count
         matched += result.matched_count
 
+    return {"upserted": upserted, "matched": matched, "modified": modified}
+
+
+def log_ingestion(source, digest, rows_read, rejected, counts):
     market["ingestion_log"].insert_one(
         {
-            "source": path,
+            "source": source,
             "sha256": digest,
-            "rows_read": len(df),
+            "rows_read": rows_read,
             "rows_rejected": rejected,
-            "upserted": upserted,
-            "matched": matched,
-            "modified": modified,
+            **counts,
             "loaded_at": datetime.now(timezone.utc),
         }
     )
 
-    return {
-        "records": len(records),
-        "rejected": rejected,
-        "digest": digest,
-        "upserted": upserted,
-        "modified": modified,
-        "matched": matched,
-    }
+
+def to_records(df):
+    df = df.astype(object).where(df.notna(), None)
+    records = df.to_dict("records")
+
+    return records
+
+
+def load_daily(path):
+    digest = file_sha256(path)
+
+    df = pd.read_csv(path, parse_dates=["date"])
+    validated_df, rejected = validate_daily_rows(df)
+
+    records = to_records(validated_df)
+    counts = upsert_records("daily", records, ["symbol", "date"])
+    log_ingestion(path, digest, len(df), rejected, counts)
+
+    return {"records": len(records), "rejected": rejected, "digest": digest, **counts}
 
 
 if __name__ == "__main__":
     symbols = ["NIFTY", "BANKNIFTY", "HDFCBANK", "ICICIBANK", "RELIANCE", "TCS"]
 
     for s in symbols:
-        final = load_file(f"output/{s}.csv")
+        final = load_daily(f"output/{s}.csv")
         print(final)
