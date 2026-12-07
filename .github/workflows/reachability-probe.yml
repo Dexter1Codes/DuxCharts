@@ -1,0 +1,83 @@
+name: Reachability probe
+
+# Throwaway diagnostic: can a GitHub runner reach Yahoo Finance and NSE?
+# Run it by hand from the Actions tab. Delete this file once the answer is known.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe data sources
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Runner egress IP
+        run: |
+          echo "runner egress IP:"
+          curl -sS --max-time 15 https://api.ipify.org || echo "(ipify unreachable)"
+          echo
+
+      # 1. Yahoo Finance — the source for daily OHLCV
+      - name: Yahoo Finance chart API
+        run: |
+          URL='https://query1.finance.yahoo.com/v8/finance/chart/%5ENSEI?interval=1d&range=5d'
+          echo "GET $URL"
+          curl -sS --max-time 20 -o /tmp/yahoo.json -w \
+            'status=%{http_code}  bytes=%{size_download}  time=%{time_total}s\n' \
+            "$URL" || echo "curl failed (exit $?)"
+          echo "--- first 200 bytes ---"
+          head -c 200 /tmp/yahoo.json 2>/dev/null || true
+          echo
+
+      # 2. NSE archive file, bare request (no browser headers)
+      - name: NSE archive — bare request
+        run: |
+          URL='https://nsearchives.nseindia.com/web/mediaattachment/2026-08/Closing-Auction-Session-03-Aug-2026_20260821162356.csv'
+          echo "GET $URL"
+          curl -sS --max-time 20 -o /tmp/nse_bare.csv -w \
+            'status=%{http_code}  bytes=%{size_download}  time=%{time_total}s\n' \
+            "$URL" || echo "curl failed (exit $?)"
+          echo "--- first 200 bytes ---"
+          head -c 200 /tmp/nse_bare.csv 2>/dev/null || true
+          echo
+
+      # 3. Same file, with browser-like headers
+      - name: NSE archive — with browser headers
+        run: |
+          URL='https://nsearchives.nseindia.com/web/mediaattachment/2026-08/Closing-Auction-Session-03-Aug-2026_20260821162356.csv'
+          echo "GET $URL (browser headers)"
+          curl -sS --max-time 20 -o /tmp/nse_ua.csv -w \
+            'status=%{http_code}  bytes=%{size_download}  time=%{time_total}s\n' \
+            -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36' \
+            -H 'Accept: text/csv,application/csv,*/*' \
+            -H 'Accept-Language: en-GB,en;q=0.9' \
+            -H 'Referer: https://www.nseindia.com/' \
+            "$URL" || echo "curl failed (exit $?)"
+          echo "--- first 200 bytes ---"
+          head -c 200 /tmp/nse_ua.csv 2>/dev/null || true
+          echo
+
+      # 4. NSE main site — needed if a cookie handshake is required to discover URLs
+      - name: NSE main site
+        run: |
+          echo "GET https://www.nseindia.com/ (browser headers, keeping cookies)"
+          curl -sS --max-time 25 -c /tmp/nse_cookies.txt -o /tmp/nse_home.html -w \
+            'status=%{http_code}  bytes=%{size_download}  time=%{time_total}s\n' \
+            -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36' \
+            -H 'Accept: text/html,application/xhtml+xml' \
+            -H 'Accept-Language: en-GB,en;q=0.9' \
+            'https://www.nseindia.com/' || echo "curl failed (exit $?)"
+          echo "--- cookies received ---"
+          grep -c . /tmp/nse_cookies.txt 2>/dev/null || echo "(none)"
+          echo "--- first 200 bytes ---"
+          head -c 200 /tmp/nse_home.html 2>/dev/null || true
+          echo
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Read the four status codes above."
+          echo "200 = reachable. 401/403 = blocked. 000 = timeout or DNS failure."
