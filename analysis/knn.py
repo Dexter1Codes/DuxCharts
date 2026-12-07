@@ -20,6 +20,8 @@ def similar_days(df, query_index, k=20):
 
     dist = (((z - z.loc[query_index]) ** 2).sum(axis=1)) ** 0.5
     dist = dist.drop(index=range(query_index - 5, query_index + 1), errors="ignore")
+    if len(dist) < k:
+        raise ValueError
     neighbours = dist.nsmallest(k)
 
     outcomes = df.loc[neighbours.index, "ret_fwd_1d"]
@@ -30,9 +32,6 @@ def similar_days(df, query_index, k=20):
         "min": outcomes.min(),
         "max": outcomes.max(),
     }
-
-    print(f"{z.loc[query_index]}, {len(z)}\n")
-    print(df.loc[neighbours.index, ["date", "ret_fwd_1d"]])
 
     return neighbours, outcome_metrics
 
